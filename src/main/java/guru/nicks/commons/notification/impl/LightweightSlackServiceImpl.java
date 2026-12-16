@@ -115,12 +115,19 @@ public class LightweightSlackServiceImpl implements LightweightSlackService {
     }
 
     private void callSlackApi(HttpEntity<?> request) {
-        restClient.post()
-                .uri(URI.create(webHookUrl))
-                .headers(hdr -> hdr.addAll(request.getHeaders()))
-                .body(request.getBody())
-                .retrieve()
-                .toBodilessEntity();
+        try {
+            restClient.post()
+                    .uri(URI.create(webHookUrl))
+                    .headers(hdr -> hdr.addAll(request.getHeaders()))
+                    .body(request.getBody())
+                    .retrieve()
+                    .toBodilessEntity();
+        }
+        // RestClient I/O errors embed the full URL in their message, and the webhook URL contains a secret token
+        // which must never leak into logs (callers log exception messages) - replace it with the service name
+        catch (RuntimeException e) {
+            throw new IllegalStateException("Slack API call failed for service '" + serviceName + "'", e);
+        }
     }
 
     private Map<String, Object> createMarkdownMessage(String title, String text) {
